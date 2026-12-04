@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TCP/IP Packet Demultiplexer | CPCS-371</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #102031; color: #f5f7fa; font: 1.25rem/1.5 system-ui, sans-serif; }
+    main { max-width: 70rem; margin: auto; padding: clamp(1.5rem, 6vw, 6rem); }
+    section { min-height: 62vh; }
+    h1, h2 { line-height: 1.1; margin: .3em 0; font-size: clamp(2rem, 6vw, 4.5rem); }
+    p, ul, ol { max-width: 56rem; }
+    li { margin-block: .45em; }
+    code { color: #a5ead5; overflow-wrap: anywhere; }
+    .flow { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: 0; list-style: none; }
+    .flow li { background: #203d52; padding: .7rem 1rem; border-radius: .4rem; }
+    .flow li + li::before { content: "→ "; color: #a5ead5; }
+    nav { display: flex; gap: .8rem; align-items: center; }
+    button { font: inherit; padding: .3em .7em; }
+    @media print {
+      body { background: white; color: black; }
+      main { padding: 0; }
+      section, section[hidden] { display: block; break-after: page; }
+      nav { display: none; }
+      code { color: black; }
+      .flow li { background: none; border: 1px solid; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <section>
+    <p>CPCS-371 · Computer Networks</p>
+    <h1>TCP/IP Packet Demultiplexer</h1>
+    <p>Capture authorized TCP traffic, reconstruct its two directions, and save one file per connection.</p>
+  </section>
+  <section hidden>
+    <h2>From packet to connection</h2>
+    <ol class="flow" aria-label="Packet processing pipeline">
+      <li>libpcap or PCAP</li>
+      <li>Validate IP and TCP</li>
+      <li>Group by endpoints</li>
+      <li>Order TCP bytes</li>
+      <li>Write one file</li>
+    </ol>
+    <p>A lookup key uses both IP addresses and ports. Each endpoint pair has a forward and a reverse sequence space.</p>
+  </section>
+  <section hidden>
+    <h2>Reconstructing TCP bytes</h2>
+    <ul>
+      <li>Segments at offsets <code>3: lo</code> and then <code>0: hel</code> assemble to <code>hello</code>.</li>
+      <li>A retransmission contributes only previously unseen byte positions.</li>
+      <li>With ranges at offsets 0 and 4, a two-byte first range leaves a two-byte gap.</li>
+      <li>The inspector displays byte ranges and offsets for each direction.</li>
+    </ul>
+    <p><code>[timestamp]sourceip.sourceport-destip.destport</code></p>
+  </section>
+  <section hidden>
+    <h2>Verification results</h2>
+    <ul>
+      <li>11 pytest tests passed.</li>
+      <li>A known PCAP produced two files. Exact filenames, directional bytes, and offsets matched the expected results.</li>
+      <li>The local client and server exchanged the expected messages.</li>
+      <li>Scapy selected libpcap. Live file output still requires verification with capture privileges.</li>
+    </ul>
+  </section>
+  <section hidden>
+    <h2>Live demonstration</h2>
+    <ol>
+      <li>Start the libpcap capture on <code>lo</code> with a filter for port <code>18080</code>.</li>
+      <li>Start the local server and run the client.</li>
+      <li>Stop capture with Ctrl+C and inspect the emitted file.</li>
+      <li>Check for <code>client request</code> forward and <code>server reply</code> reverse.</li>
+    </ol>
+  </section>
+  <nav aria-label="Slide navigation">
+    <button id="previous" type="button">Previous</button>
+    <span id="position" aria-live="polite"></span>
+    <button id="next" type="button">Next</button>
+  </nav>
+</main>
+<script>
+  const slides = [...document.querySelectorAll("section")];
+  const previous = document.querySelector("#previous");
+  const next = document.querySelector("#next");
+  const position = document.querySelector("#position");
+  let current = 0;
+
+  function show(index) {
+    if (index < 0 || index >= slides.length) return;
+    slides[current].hidden = true;
+    current = index;
+    slides[current].hidden = false;
+    position.textContent = (current + 1) + " / " + slides.length;
+    previous.disabled = current === 0;
+    next.disabled = current === slides.length - 1;
+  }
+
+  previous.addEventListener("click", () => show(current - 1));
+  next.addEventListener("click", () => show(current + 1));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") show(current - 1);
+    if (event.key === "ArrowRight") show(current + 1);
+  });
+  show(0);
+</script>
+</body>
+</html>
