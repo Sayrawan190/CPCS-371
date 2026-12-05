@@ -5,3 +5,5 @@ output/
 captures/
 *.pcap
 *.pcapng
+.env
+results/local-*/

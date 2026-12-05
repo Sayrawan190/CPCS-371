@@ -1,2 +1,3 @@
+# Python 3.12.3. Install libpcap separately through the operating system.
 scapy==2.8.0
 pytest==9.2.0

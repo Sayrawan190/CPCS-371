@@ -14,14 +14,16 @@ def save_connection(directory: Path, connection) -> Path:
     destination = str(connection.destination)
     record = {"source": source, "destination": destination, "streams": []}
     for direction, stream in zip(("forward", "reverse"), connection.streams):
-        record["streams"].append({
+        ranges = []
+        for offset, payload in stream.contiguous_ranges():
+            ranges.append({"offset": offset, "data_hex": payload.hex()})
+
+        stream_record = {
             "direction": direction,
             "conflicts": stream.conflicts,
-            "ranges": [
-                {"offset": offset, "data_hex": payload.hex()}
-                for offset, payload in stream.contiguous_ranges()
-            ],
-        })
+            "ranges": ranges,
+        }
+        record["streams"].append(stream_record)
     # Exclusive creation protects existing output, including from another run.
     path = directory / f"[{timestamp}]{source}-{destination}"
     try:
@@ -41,9 +43,11 @@ def save_connection(directory: Path, connection) -> Path:
 def inspect_connection(path: Path) -> None:
     with path.open(encoding="utf-8") as source:
         record = json.load(source)
-    endpoints = (record["source"], record["destination"])
     for stream in record["streams"]:
-        sender, receiver = endpoints if stream["direction"] == "forward" else endpoints[::-1]
+        sender = record["source"]
+        receiver = record["destination"]
+        if stream["direction"] != "forward":
+            sender, receiver = receiver, sender
         print(f"{sender} -> {receiver} (conflicts: {stream['conflicts']})")
         if not stream["ranges"]:
             print("  No captured payload")

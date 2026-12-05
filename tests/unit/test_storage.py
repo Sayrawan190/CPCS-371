@@ -28,3 +28,18 @@ def test_filename_payload_display_and_collision(tmp_path, capsys):
     with pytest.raises(FileExistsError):
         save_connection(tmp_path, connection)
     assert path.read_bytes() == original
+
+
+def test_write_failure_removes_partial_file(tmp_path, monkeypatch):
+    def fail_after_partial_write(record, output, **kwargs):
+        output.write("partial")
+        raise OSError("disk write failed")
+
+    monkeypatch.setattr(json, "dump", fail_after_partial_write)
+    connection = SimpleNamespace(
+        timestamp_us=0, source="127.0.0.1.1", destination="127.0.0.1.2",
+        streams=(Stream(), Stream()),
+    )
+    with pytest.raises(OSError, match="disk write failed"):
+        save_connection(tmp_path, connection)
+    assert not list(tmp_path.iterdir())

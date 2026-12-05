@@ -1,0 +1,30 @@
+{
+  "source": "192.0.2.1.41000",
+  "destination": "192.0.2.2.18080",
+  "streams": [
+    {
+      "direction": "forward",
+      "conflicts": 0,
+      "ranges": [
+        {
+          "offset": 0,
+          "data_hex": "68656c6c6f00"
+        }
+      ]
+    },
+    {
+      "direction": "reverse",
+      "conflicts": 0,
+      "ranges": [
+        {
+          "offset": 0,
+          "data_hex": "6f6b"
+        },
+        {
+          "offset": 4,
+          "data_hex": "656e64"
+        }
+      ]
+    }
+  ]
+}

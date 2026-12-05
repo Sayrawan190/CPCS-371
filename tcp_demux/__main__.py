@@ -44,16 +44,24 @@ def run_capture(args) -> int:
         print(f"Wrote {path}")
 
     demultiplexer = Demultiplexer(save)
+    packet_count = 0
+
+    def handle(packet):
+        nonlocal packet_count
+        packet_count += 1
+        demultiplexer.handle(packet)
+
     try:
         if args.command == "live":
-            capture_live(args.interface, f"tcp and ({args.filter})", demultiplexer.handle)
+            capture_live(args.interface, f"tcp and ({args.filter})", handle)
         else:
-            replay_capture(args.capture, demultiplexer.handle)
+            replay_capture(args.capture, handle)
     except KeyboardInterrupt:
         print("\nCapture stopped.")
     except Scapy_Exception as error:
         raise RuntimeError(str(error)) from error
     demultiplexer.finish()
+    print(f"Captured packets: {packet_count}")
     print(f"Skipped packets: {demultiplexer.skipped}")
     return 0
 

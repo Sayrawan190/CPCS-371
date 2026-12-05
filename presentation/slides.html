@@ -59,10 +59,10 @@
   <section hidden>
     <h2>Verification results</h2>
     <ul>
-      <li>11 pytest tests passed.</li>
+      <li>17 pytest tests passed.</li>
       <li>A known PCAP produced two files. Exact filenames, directional bytes, and offsets matched the expected results.</li>
-      <li>The local client and server exchanged the expected messages.</li>
-      <li>Scapy selected libpcap. Live file output still requires verification with capture privileges.</li>
+      <li>The loopback generator verified 36 request and reply exchanges, including 10 concurrent connections.</li>
+      <li>Three expanded live scenarios passed. The two 100 KiB scenarios require a privileged rerun.</li>
     </ul>
   </section>
   <section hidden>

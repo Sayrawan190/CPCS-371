@@ -14,40 +14,57 @@ class Stream:
 
     def add(self, sequence: int, payload: bytes, *, syn: bool = False) -> None:
         # SYN occupies one sequence number before any payload.
-        sequence = (sequence + syn) % SEQUENCE_MODULUS
+        if syn:
+            sequence = (sequence + 1) % SEQUENCE_MODULUS
         if self.origin is None:
             self.origin = sequence
         if not payload:
             return
 
-        # Choose the sequence-space position nearest the current high-water mark.
-        half = SEQUENCE_MODULUS // 2
-        delta = (sequence - self.origin - self.reference + half) % SEQUENCE_MODULUS - half
-        start = self.reference + delta
-        end = start + len(payload)
-        self.reference = max(self.reference, end)
+        # TCP sequence numbers wrap after 2**32. Pick the offset closest
+        # to the furthest byte position we have reached so far.
+        observed_sequence = (self.origin + self.reference) % SEQUENCE_MODULUS
+        distance = (sequence - observed_sequence) % SEQUENCE_MODULUS
+        if distance >= SEQUENCE_MODULUS // 2:
+            distance -= SEQUENCE_MODULUS
+        segment_start = self.reference + distance
+        segment_end = segment_start + len(payload)
+        self.reference = max(self.reference, segment_end)
 
-        cursor = start
-        additions = []
-        for offset, existing in self.ranges:
-            existing_end = offset + len(existing)
-            if existing_end <= cursor:
+        next_unchecked = segment_start
+        new_ranges = []
+        for saved_start, saved_payload in self.ranges:
+            saved_end = saved_start + len(saved_payload)
+            if saved_end <= next_unchecked:
                 continue
-            if offset >= end:
+            if saved_start >= segment_end:
                 break
-            if cursor < offset:
-                additions.append((cursor, payload[cursor - start:offset - start]))
-            overlap_start = max(cursor, offset)
-            overlap_end = min(end, existing_end)
-            if payload[overlap_start - start:overlap_end - start] != existing[
-                overlap_start - offset:overlap_end - offset
-            ]:
+
+            # Save the new bytes before this overlap.
+            if next_unchecked < saved_start:
+                gap_start = next_unchecked - segment_start
+                gap_end = saved_start - segment_start
+                new_ranges.append((next_unchecked, payload[gap_start:gap_end]))
+
+            # Retransmissions may repeat bytes. Keep the first version.
+            overlap_start = max(next_unchecked, saved_start)
+            overlap_end = min(segment_end, saved_end)
+            incoming_bytes = payload[
+                overlap_start - segment_start:overlap_end - segment_start
+            ]
+            saved_bytes = saved_payload[
+                overlap_start - saved_start:overlap_end - saved_start
+            ]
+            if incoming_bytes != saved_bytes:
                 self.conflicts += 1
-            cursor = overlap_end
-        if cursor < end:
-            additions.append((cursor, payload[cursor - start:]))
-        if additions:
-            self.ranges.extend(additions)
+            next_unchecked = overlap_end
+
+        if next_unchecked < segment_end:
+            tail_start = next_unchecked - segment_start
+            new_ranges.append((next_unchecked, payload[tail_start:]))
+
+        if new_ranges:
+            self.ranges.extend(new_ranges)
             self.ranges.sort(key=lambda item: item[0])
 
     def contiguous_ranges(self):

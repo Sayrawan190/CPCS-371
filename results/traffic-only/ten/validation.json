@@ -1,0 +1,22 @@
+{
+  "summary": {
+    "scenario": "ten",
+    "status": "traffic_only",
+    "planned_connections": 10,
+    "generated_connections": 10,
+    "server_ports": 1,
+    "bytes_per_direction": 102400,
+    "expected_payload_bytes": 2048000,
+    "generated_payload_bytes": 2048000,
+    "captured_connections": null,
+    "captured_packets": null,
+    "skipped_packets": null,
+    "captured_payload_bytes": null,
+    "output_files": null,
+    "payload_validation_percent": null,
+    "wall_seconds": 0.0589,
+    "capture_cpu_seconds": null
+  },
+  "file_checks": [],
+  "missing_connections": []
+}

@@ -80,3 +80,32 @@ The output is UTF-8 JSON with hexadecimal payload ranges. The inspector
 decodes each range and displays bytes, endpoints, and offsets. A jump in
 offsets indicates missing capture data. A negative offset means the capture
 first observed a later sequence number for that direction.
+
+## Repeatable loopback validation
+
+The validation script binds its test servers to `127.0.0.1` and selects free
+ports. Its capture filter matches only IPv4 loopback and the selected TCP ports.
+Run from the project root with a fresh results directory.
+
+```bash
+sudo .venv/bin/python demo/validate_loopback.py --results "results/local-live-$(date +%Y%m%d-%H%M%S)"
+```
+
+This command runs five independent scenarios. To run just the concurrent case,
+add `--scenario concurrent` and use a different results directory. Each
+connection exchanges deterministic bytes with its own request and reply
+identifiers. The script stops each capture with SIGINT and compares both
+captured directions with the original bytes and offsets. It also checks the
+filename and counts missing, unexpected, or duplicate output files.
+
+The per-scenario `capture.log` records backend output. The corresponding
+`validation.json` gives per-file expected and actual byte counts and whether
+the underlying bytes matched. The top-level CSV and Markdown table summarize counts, elapsed
+time, and capture-process CPU time when available. A permission failure happens
+before clients run. For a socket-only check that requires no capture privileges:
+
+```bash
+.venv/bin/python demo/validate_loopback.py --traffic-only --results results/local-traffic
+```
+
+See the [results guide](../results/README.md) for evidence and the screenshot checklist.

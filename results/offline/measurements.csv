@@ -1,0 +1,2 @@
+scenario,generated_connections,captured_connections,captured_packets,skipped_packets,expected_payload_bytes,captured_payload_bytes,output_files,payload_validation_percent,wall_seconds,cpu_user_seconds,cpu_system_seconds,peak_rss_kib
+known_pcap,2,2,10,1,17,17,2,100.0,1.56,0.37,0.07,71716

@@ -58,7 +58,9 @@ class Demultiplexer:
         self.skipped = 0
 
     def handle(self, packet) -> None:
-        network = packet.getlayer(IP) or packet.getlayer(IPv6)
+        network = packet.getlayer(IP)
+        if network is None:
+            network = packet.getlayer(IPv6)
         if network is None or not isinstance(network.payload, TCP):
             self.skipped += 1
             return
@@ -76,19 +78,25 @@ class Demultiplexer:
 
         source = Endpoint(network.src, tcp.sport)
         destination = Endpoint(network.dst, tcp.dport)
+        # Sorting gives both directions the same connection key.
         key = tuple(sorted((source, destination)))
         connection = self.connections.get(key)
-        syn = (source, tcp.seq) if tcp.flags.S and not tcp.flags.A else None
-        if connection is not None and syn and (
-            connection.closed or connection.initial_syn != syn
-        ):
-            self.save(connection)
-            connection = None
+        initial_syn = None
+        if tcp.flags.S and not tcp.flags.A:
+            initial_syn = (source, tcp.seq)
+
+        # The same initial SYN can be retransmitted during an open session.
+        if connection is not None and initial_syn is not None:
+            if connection.closed or connection.initial_syn != initial_syn:
+                self.save(connection)
+                connection = None
         if connection is None:
-            connection = Connection(source, destination, timestamp_us, syn)
+            connection = Connection(source, destination, timestamp_us, initial_syn)
             self.connections[key] = connection
 
-        direction = int(source != connection.source)
+        direction = 0  # Forward: from the endpoint that started this record.
+        if source != connection.source:
+            direction = 1
         stream = connection.streams[direction]
         if payload or tcp.flags.S:
             stream.add(tcp.seq, payload, syn=bool(tcp.flags.S))

@@ -21,8 +21,12 @@ def capture_live(interface: str, capture_filter: str, handle) -> None:
         while True:
             if not listener.select([listener], remain=0.5):
                 continue
-            packet = listener.nonblock_recv()
-            if packet is not None:
+            # libpcap can hold several packets in a userspace buffer. Drain
+            # that buffer before waiting for the capture descriptor again.
+            while True:
+                packet = listener.nonblock_recv()
+                if packet is None:
+                    break
                 handle(packet)
 
 

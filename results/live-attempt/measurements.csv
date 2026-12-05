@@ -1,0 +1,6 @@
+scenario,status,planned_connections,generated_connections,server_ports,bytes_per_direction,expected_payload_bytes,generated_payload_bytes,captured_connections,captured_packets,skipped_packets,captured_payload_bytes,output_files,payload_validation_percent,wall_seconds,capture_cpu_seconds
+single,capture_unavailable,1,0,1,1024,2048,0,,,,,,,1.7615,
+five,capture_unavailable,5,0,1,10240,102400,0,,,,,,,1.7064,
+ten,capture_unavailable,10,0,1,102400,2048000,0,,,,,,,1.814,
+concurrent,capture_unavailable,10,0,1,102400,2048000,0,,,,,,,1.7637,
+multi-port,capture_unavailable,10,0,2,10240,204800,0,,,,,,,2.3208,

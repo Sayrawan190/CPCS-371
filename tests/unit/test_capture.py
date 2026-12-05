@@ -23,3 +23,18 @@ def test_capture_rejects_wrong_backend(monkeypatch):
     monkeypatch.setattr(capture, "conf", Mock(L2listen=object()))
     with pytest.raises(RuntimeError, match="libpcap listener"):
         capture.open_capture("lo", "tcp")
+
+
+def test_capture_drains_buffer_before_waiting_again(monkeypatch):
+    listener = Mock()
+    listener.select.side_effect = [[listener], KeyboardInterrupt]
+    listener.nonblock_recv.side_effect = ["packet one", "packet two", None]
+    capture_socket = Mock()
+    capture_socket.__enter__ = Mock(return_value=listener)
+    capture_socket.__exit__ = Mock(return_value=False)
+    monkeypatch.setattr(capture, "open_capture", lambda *_: capture_socket)
+    packets = []
+    with pytest.raises(KeyboardInterrupt):
+        capture.capture_live("lo", "tcp", packets.append)
+    assert packets == ["packet one", "packet two"]
+    capture_socket.__exit__.assert_called_once()
