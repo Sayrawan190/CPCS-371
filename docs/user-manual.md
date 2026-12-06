@@ -1,5 +1,8 @@
 # User Manual
 
+TCP/IP Packet Demultiplexer 1.0 · CPCS-371 — Computer Networks
+King Abdulaziz University (KAU) · Faculty of Computing and Information Technology (FCIT)
+
 Run from the project root inside Ubuntu 24.04 on WSL 2. This project uses Python
 3.12.3, Scapy with libpcap, and pytest. The existing `.venv` already contains
 the Python packages listed in `requirements.txt`. Confirm the setup with:
@@ -51,8 +54,18 @@ the demo and reserve TCP port 18080 for the included local test server.
    Both should appear at offset zero. The client uses an ephemeral port.
 
 5. Take screenshots of the listening terminal, the client/server exchange,
-   and the printed file path and inspection. Assign speaking and demonstration
-   roles so every group member contributes.
+   and the printed file path and inspection.
+
+### Demo handoff
+
+- **Ahmed Alfaqih (2436311)** starts the capture, explains the interface and
+  filter, and shows the packet counters at shutdown.
+- **Abdullah Alserwan (2436114), Team Leader** coordinates the handoff and
+  explains the filename, connection directions, and inspector output.
+- **Mohammed Alhusaini (2435456)** runs the controlled client/server exchange
+  and presents the measured results and payload validation.
+
+See [TEAM.md](../TEAM.md) for the full assignments and shared responsibilities.
 
 Use only authorized test traffic. If the capture reports insufficient
 permissions, run the capture command with approved privileges in your WSL

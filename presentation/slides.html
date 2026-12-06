@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TCP/IP Packet Demultiplexer | CPCS-371</title>
+  <title>TCP/IP Packet Demultiplexer 1.0 | CPCS-371 | KAU</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #102031; color: #f5f7fa; font: 1.25rem/1.5 system-ui, sans-serif; }
@@ -16,13 +16,19 @@
     .flow { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: 0; list-style: none; }
     .flow li { background: #203d52; padding: .7rem 1rem; border-radius: .4rem; }
     .flow li + li::before { content: "→ "; color: #a5ead5; }
+    figure { margin: 1rem 0; }
+    figure img { display: block; width: min(100%, 52rem); height: auto; max-height: 54vh; object-fit: contain; object-position: left top; }
+    figcaption { margin-top: .5rem; font-size: 1rem; }
     nav { display: flex; gap: .8rem; align-items: center; }
     button { font: inherit; padding: .3em .7em; }
     @media print {
       body { background: white; color: black; }
       main { padding: 0; }
       section, section[hidden] { display: block; break-after: page; }
-      nav { display: none; }
+      figure { margin: 1rem 0; }
+    figure img { display: block; width: min(100%, 52rem); height: auto; max-height: 54vh; object-fit: contain; object-position: left top; }
+    figcaption { margin-top: .5rem; font-size: 1rem; }
+    nav { display: none; }
       code { color: black; }
       .flow li { background: none; border: 1px solid; }
     }
@@ -31,9 +37,19 @@
 <body>
 <main>
   <section>
-    <p>CPCS-371 · Computer Networks</p>
+    <p>CPCS-371 · Computer Networks · Version 1.0</p>
+    <p>King Abdulaziz University (KAU)<br>Faculty of Computing and Information Technology (FCIT)</p>
     <h1>TCP/IP Packet Demultiplexer</h1>
     <p>Capture authorized TCP traffic, reconstruct its two directions, and save one file per connection.</p>
+  </section>
+  <section hidden>
+    <h2>Project team</h2>
+    <ul>
+      <li><strong>Ahmed Alfaqih (2436311)</strong> · Packet Capture &amp; System Architecture</li>
+      <li><strong>Abdullah Alserwan (2436114)</strong> · Team Leader — Demultiplexing, TCP Reassembly &amp; Data Storage</li>
+      <li><strong>Mohammed Alhusaini (2435456)</strong> · Testing, Validation &amp; Performance Evaluation</li>
+    </ul>
+    <p>All members share documentation, presentation, live demonstration, final review, and submission.</p>
   </section>
   <section hidden>
     <h2>From packet to connection</h2>
@@ -61,18 +77,38 @@
     <ul>
       <li>17 pytest tests passed.</li>
       <li>A known PCAP produced two files. Exact filenames, directional bytes, and offsets matched the expected results.</li>
-      <li>The loopback generator verified 36 request and reply exchanges, including 10 concurrent connections.</li>
-      <li>Three expanded live scenarios passed. The two 100 KiB scenarios require a privileged rerun.</li>
+      <li>All five live loopback scenarios passed with 36 files for 36 connections and exact payload matches.</li>
+      <li>The 10 concurrent connections delivered 581 captured packets and matched 2,048,000 payload bytes.</li>
     </ul>
   </section>
   <section hidden>
     <h2>Live demonstration</h2>
     <ol>
-      <li>Start the libpcap capture on <code>lo</code> with a filter for port <code>18080</code>.</li>
-      <li>Start the local server and run the client.</li>
-      <li>Stop capture with Ctrl+C and inspect the emitted file.</li>
-      <li>Check for <code>client request</code> forward and <code>server reply</code> reverse.</li>
+      <li>Ahmed Alfaqih starts libpcap capture on <code>lo</code> and explains the port <code>18080</code> filter.</li>
+      <li>Mohammed Alhusaini runs the server and client, then presents the validation results.</li>
+      <li>Ahmed Alfaqih stops capture and reports the packet counts. Abdullah Alserwan explains the filename and inspects the forward request and reverse reply.</li>
     </ol>
+  </section>
+  <section hidden>
+    <h2>Capture and file output</h2>
+    <figure>
+      <img src="../docs/image%20copy%204.png" alt="Capture and file output terminal screenshot">
+      <figcaption>The local demonstration captured 10 packets, skipped zero, and saved one connection file.</figcaption>
+    </figure>
+  </section>
+  <section hidden>
+    <h2>Payload in both directions</h2>
+    <figure>
+      <img src="../docs/image%20copy%205.png" alt="Payload in both directions terminal screenshot">
+      <figcaption>The stored request contains 15 bytes and the reply contains 13 bytes. Both directions show zero conflicts.</figcaption>
+    </figure>
+  </section>
+  <section hidden>
+    <h2>Expanded live measurements</h2>
+    <figure>
+      <img src="../docs/image%20copy%206.png" alt="Expanded live measurements terminal screenshot">
+      <figcaption>All five scenarios passed. The 100 KiB sequential and concurrent scenarios each produced ten matching files.</figcaption>
+    </figure>
   </section>
   <nav aria-label="Slide navigation">
     <button id="previous" type="button">Previous</button>
