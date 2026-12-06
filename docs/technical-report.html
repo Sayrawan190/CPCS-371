@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TCP/IP Packet Demultiplexer — Technical Report</title>
+<style>
+  @page { size: A4; margin: 24mm 22mm 24mm 22mm; @bottom-center { content: counter(page); font: 10pt "Times New Roman", serif; color: #444; } }
+  @page :first { margin: 0; @bottom-center { content: none; } }
+  * { box-sizing: border-box; }
+  body { font: 11.5pt/1.5 "Times New Roman", Times, serif; color: #111; margin: 0; text-align: justify; hyphens: auto; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; color: #0B2A4A; text-align: left; }
+  h1 { font-size: 18pt; margin: 0 0 10pt; padding-bottom: 4pt; border-bottom: 1.5pt solid #0B2A4A; break-before: page; }
+  h2 { font-size: 13.5pt; margin: 18pt 0 6pt; }
+  h3 { font-size: 11.5pt; margin: 12pt 0 4pt; font-style: italic; }
+  p { margin: 0 0 8pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 20pt; }
+  li { margin-bottom: 3pt; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; background: #F1F3F5; padding: 0 2pt; }
+  pre { font: 9pt/1.4 Consolas, "Courier New", monospace; background: #F1F3F5; border: .5pt solid #C9D0D6; padding: 8pt 10pt; margin: 0 0 10pt; white-space: pre-wrap; text-align: left; break-inside: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 6pt; font-size: 10pt; text-align: left; break-inside: avoid; }
+  th, td { border: .5pt solid #8A97A4; padding: 4pt 6pt; vertical-align: top; }
+  th { background: #E4EAF0; font-family: Georgia, serif; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  .caption { font-size: 10pt; text-align: center; margin: 2pt 0 12pt; color: #333; }
+  figure { margin: 8pt 0 4pt; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; border: .5pt solid #C9D0D6; }
+  .flow { display: flex; align-items: stretch; justify-content: center; gap: 0; margin: 8pt 0 2pt; break-inside: avoid; }
+  .flow .box { border: 1pt solid #0B2A4A; background: #EEF3F8; padding: 7pt 8pt; width: 31%; text-align: center; font-size: 10pt; }
+  .flow .box b { display: block; font-family: Georgia, serif; color: #0B2A4A; margin-bottom: 2pt; }
+  .flow .arrow { align-self: center; font-size: 16pt; padding: 0 4pt; color: #0B2A4A; }
+  .inputs { display: flex; justify-content: center; gap: 12pt; margin-bottom: 2pt; font-size: 10pt; }
+  .inputs div { border: 1pt dashed #5B6B7B; padding: 4pt 10pt; background: #FAFBFC; }
+  .down { text-align: center; font-size: 14pt; color: #0B2A4A; line-height: 1; margin-bottom: 2pt; }
+  .cover { height: 297mm; padding: 34mm 26mm 20mm; display: flex; flex-direction: column; text-align: left; break-after: page; }
+  .cover .uni { font: 700 17pt Georgia, serif; color: #0B2A4A; margin: 0; }
+  .cover .fac { font-size: 12pt; margin: 2pt 0 0; }
+  .cover hr { border: 0; border-top: 2pt solid #0B2A4A; margin: 18mm 0 14mm; }
+  .cover .kind { font: 12pt Georgia, serif; letter-spacing: 3pt; text-transform: uppercase; color: #52667A; margin: 0 0 8pt; }
+  .cover h0 { display: block; font: 700 31pt/1.15 Georgia, serif; color: #0B2A4A; margin: 0 0 8pt; }
+  .cover .course { font-size: 13pt; margin: 0 0 20mm; }
+  .cover table { font-size: 11pt; }
+  .cover .foot { margin-top: auto; font-size: 11pt; color: #333; }
+  .toc { columns: 1; margin-bottom: 10pt; }
+  .toc li { margin-bottom: 2pt; }
+  .abs { border-left: 3pt solid #0B2A4A; padding: 2pt 0 2pt 12pt; }
+</style>
+</head>
+<body>
+
+<!-- Cover page -->
+<section class="cover">
+  <p class="uni">King Abdulaziz University</p>
+  <p class="fac">Faculty of Computing and Information Technology<br>Computer Science Department</p>
+  <hr>
+  <p class="kind">Technical Report</p>
+  <h0>TCP/IP Packet Demultiplexer</h0>
+  <p class="course">CPCS-371 — Computer Networks &nbsp;·&nbsp; Fall 2026–2027 &nbsp;·&nbsp; Group Project</p>
+  <table>
+    <tr><th>Team member</th><th>Student ID</th><th>Assigned role</th></tr>
+    <tr><td>Ahmed Alfaqih</td><td>2436311</td><td>Packet Capture and System Architecture</td></tr>
+    <tr><td>Abdullah Alserwan (Team Leader)</td><td>2436114</td><td>Demultiplexing, TCP Reassembly and Data Storage</td></tr>
+    <tr><td>Mohammed Alhusaini</td><td>2435456</td><td>Testing, Validation and Performance Evaluation</td></tr>
+  </table>
+  <p class="foot">Software version 1.0 &nbsp;·&nbsp; December 2026</p>
+</section>
+
+<!-- Abstract and contents -->
+<h1 style="break-before:auto">Abstract</h1>
+<div class="abs">
+<p>This report describes the design, implementation and evaluation of a TCP/IP packet demultiplexer. The tool captures TCP traffic from a selected network interface through libpcap, or replays a recorded capture file. It groups packets by connection using the source and destination IP addresses and ports, reconstructs the byte stream of each direction independently, and stores every connection in its own file named <code>[timestamp]sourceip.sourceport-destip.destport</code>.</p>
+<p>The implementation was verified with 17 automated tests, a known packet capture with predetermined contents, and five live loopback scenarios comprising 36 connections. In every scenario the stored payload matched the transmitted bytes exactly. The report also documents the limitations of version 1.0 and the contribution of each team member.</p>
+</div>
+
+<h2>Contents</h2>
+<ol class="toc">
+  <li>Introduction</li>
+  <li>System Design</li>
+  <li>Implementation</li>
+  <li>Testing and Validation</li>
+  <li>Limitations</li>
+  <li>Conclusion and Future Work</li>
+  <li>Team Contributions</li>
+  <li>References</li>
+  <li>Appendix A — Command Reference</li>
+</ol>
+
+<!-- 1. Introduction -->
+<h1>1. Introduction</h1>
+
+<h2>1.1 The TCP/IP protocol suite</h2>
+<p>The TCP/IP protocol suite organizes network communication into layers, each providing a service to the layer above it. The <em>link layer</em> carries frames across a single local network. The <em>Internet layer</em>, implemented by IPv4 (RFC 791) and IPv6 (RFC 8200), addresses hosts and routes packets between networks. The <em>transport layer</em> provides end-to-end communication between applications. The Transmission Control Protocol (TCP, RFC 9293) identifies an application by a port number and delivers an ordered, reliable byte stream by numbering every byte with a sequence number, acknowledging received data and retransmitting lost segments. The <em>application layer</em> interprets the delivered bytes, for example as HTTP or a custom protocol.</p>
+<p>A network interface observes the packets of many unrelated conversations at the same time. Each TCP segment carries the information needed to separate them: the source and destination IP addresses in the IP header and the source and destination ports in the TCP header. Together these four values identify one connection.</p>
+
+<h2>1.2 Why packet demultiplexing matters</h2>
+<p>A raw capture presents packets in the order in which they crossed the interface. Segments of different connections are interleaved, segments of one connection may arrive out of order, and retransmissions repeat data that was already seen. An analyst who wishes to understand one protocol exchange must therefore first separate the packets by connection and then restore the order of the bytes within each direction. Performing this step reliably is the basis of protocol analysis and debugging, because subsequent examination of an exchange is only meaningful when the data of a single conversation is presented in isolation and in the correct order.</p>
+
+<h2>1.3 Goals and objectives</h2>
+<p>The goal of the project is to develop a demultiplexer that captures data transmitted over TCP connections, separates it by connection, and stores each flow in its own file, producing clean per-connection data suitable for protocol analysis and debugging. To achieve this goal the project pursued the following objectives:</p>
+<ol>
+  <li>Capture TCP packets from a chosen network interface using libpcap, and replay recorded capture files for repeatable testing.</li>
+  <li>Identify each connection by its source and destination IP addresses and ports, treating both directions of a conversation as one connection.</li>
+  <li>Reconstruct the payload of each direction in sequence order, tolerating out-of-order delivery, retransmissions, overlapping segments, missing data and sequence number wraparound.</li>
+  <li>Store each connection in a separate file whose name follows the required format <code>[timestamp]sourceip.sourceport-destip.destport</code>.</li>
+  <li>Handle invalid input and operational failures robustly and report them clearly.</li>
+  <li>Verify the system through unit, integration and validation testing against known captures and live traffic.</li>
+  <li>Document the system through code comments, a user manual and this report.</li>
+</ol>
+
+<h2>1.4 Real-world applications</h2>
+<ul>
+  <li><b>Intrusion detection.</b> Detection systems inspect the reassembled stream of a session, since an attack signature may be split across several segments.</li>
+  <li><b>Traffic monitoring.</b> Operators measure and review what individual connections exchange, rather than the aggregate of the link.</li>
+  <li><b>Network forensics.</b> Investigators reconstruct what a specific session transferred from stored evidence.</li>
+  <li><b>Debugging and protocol development.</b> Developers examine the exact bytes exchanged by two endpoints to locate faults in a protocol implementation.</li>
+</ul>
+<p>The tool described in this report is intended for authorized test traffic and controlled captures only.</p>
+
+<!-- 2. System design -->
+<h1>2. System Design</h1>
+
+<h2>2.1 Architecture</h2>
+<p>The system consists of three components arranged as a pipeline, as shown in Figure 1. Packets enter through the <em>Packet Capture</em> component, are grouped by the <em>Demultiplexer</em>, and are written by the <em>Data Storage</em> component.</p>
+
+<div class="inputs"><div>Live interface (libpcap)</div><div>Recorded capture file (PCAP replay)</div></div>
+<div class="down">↓</div>
+<div class="flow">
+  <div class="box"><b>1. Packet Capture</b>Delivers each packet to the handler<br><code>capture.py</code></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>2. Demultiplexer</b>Validates packets, groups by connection, reassembles each direction<br><code>demultiplexer.py</code><br><code>reassembly.py</code></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>3. Data Storage</b>Writes one file per connection<br><code>storage.py</code></div>
+</div>
+<div class="down">↓</div>
+<div class="inputs"><div><code>[timestamp]sourceip.sourceport-destip.destport</code></div></div>
+<p class="caption">Figure 1. Components and data flow of the demultiplexer.</p>
+
+<h2>2.2 Component interaction and data flow</h2>
+<p>The command-line interface in <code>__main__.py</code> initializes the selected input and passes every packet to a single packet-handler function. Live capture and offline replay use the same handler, so both paths exercise the same demultiplexing logic. For each packet the handler locates the IP and TCP headers, validates the declared lengths against the captured bytes, and extracts the endpoints, sequence number, flags and payload. The packet is then added to a connection table kept in memory. When capture ends, either by an interrupt from the user or at the end of the input file, the demultiplexer passes every connection to the storage component, which writes the files.</p>
+
+<h2>2.3 Key design decisions</h2>
+<ul>
+  <li><b>Direction-independent connection key.</b> The two endpoints are sorted to form the lookup key, so a packet from either side reaches the same connection record. The endpoint that sent the first observed packet defines the forward direction and the order of the endpoints in the filename.</li>
+  <li><b>One sequence space per direction.</b> TCP numbers the bytes of each direction independently. Each connection therefore holds two separate streams.</li>
+  <li><b>Offset-based storage of byte ranges.</b> Instead of concatenating payloads, each stream records ranges of bytes at offsets relative to its first byte. Gaps caused by missing packets therefore remain visible rather than being hidden.</li>
+  <li><b>Connection reuse.</b> A new initial SYN on an endpoint pair that is already in use starts a new record, so the earlier connection is saved separately.</li>
+  <li><b>Conservative file handling.</b> Output files are created exclusively and are never overwritten.</li>
+</ul>
+
+<!-- 3. Implementation -->
+<h1>3. Implementation</h1>
+
+<h2>3.1 Environment setup</h2>
+<p>The system was developed and tested on Ubuntu 24.04.5 running under WSL 2, with Python 3.12.3. Packet capture uses Scapy 2.8.0 on top of the libpcap library, which is installed through the operating system package manager. Tests use pytest 9.2.0. The Python dependencies are listed in <code>requirements.txt</code> and installed in a virtual environment. Opening a live interface requires packet-capture privileges, so the capture command is executed with <code>sudo</code>.</p>
+
+<h2>3.2 Code organization</h2>
+<table>
+  <tr><th>Module</th><th>Responsibility</th></tr>
+  <tr><td><code>capture.py</code></td><td>Initializes libpcap capture on an interface with a BPF filter, runs the capture loop, and replays PCAP files.</td></tr>
+  <tr><td><code>demultiplexer.py</code></td><td>Packet handler: validates IP and TCP headers, extracts payloads, identifies connections and handles connection reuse.</td></tr>
+  <tr><td><code>reassembly.py</code></td><td>Places payload bytes in the sequence space of one direction, handling order, duplicates, overlaps, conflicts and wraparound.</td></tr>
+  <tr><td><code>storage.py</code></td><td>Formats the filename, writes the connection record, and provides the inspector.</td></tr>
+  <tr><td><code>__main__.py</code></td><td>Command-line interface: the <code>live</code>, <code>replay</code> and <code>inspect</code> commands, error reporting and the main run loop.</td></tr>
+</table>
+
+<h2>3.3 Packet capture</h2>
+<p>The function <code>open_capture</code> initializes capture on the chosen interface. It enables Scapy’s libpcap backend, verifies that the libpcap listener was actually selected, and opens it with the interface name, a Berkeley Packet Filter (BPF) expression, and promiscuous mode disabled. The command line restricts the filter: the user-supplied expression is always combined with <code>tcp</code>, so that only TCP packets of the authorized traffic are delivered.</p>
+<p>The function <code>capture_live</code> implements the capture loop. It waits for the capture descriptor to become readable with a short timeout, so that an interrupt is handled promptly, and then reads packets until the libpcap buffer is empty before waiting again. Draining the buffer matters because libpcap may hold several packets in user space after a single readiness notification. Each packet is passed immediately to the handler. The function <code>replay_capture</code> offers the same interface for recorded files.</p>
+
+<h2>3.4 Packet handler</h2>
+<p>The <code>Demultiplexer.handle</code> method processes one packet. It locates the IPv4 or IPv6 layer and requires a TCP segment inside it. The helper <code>tcp_payload</code> compares the lengths declared in the headers with the captured bytes, so that Ethernet padding is not mistaken for data, and rejects IP fragments, malformed header lengths and truncated packets. A rejected packet is counted as skipped.</p>
+<p>The handler then builds the two endpoints and the sorted connection key, and looks up or creates the connection record. A packet whose source is the first endpoint of the record belongs to the forward stream and any other packet to the reverse stream. The handler also records FIN and RST flags: a connection is considered closed when both directions have sent FIN or a reset was seen. Closed connections continue to accept late segments until the endpoint pair is reused or the input ends.</p>
+
+<h2>3.5 TCP stream reassembly</h2>
+<p>The <code>Stream</code> class stores the payload of one direction. Its main method <code>add</code> takes a sequence number and a payload and proceeds as follows.</p>
+<ol>
+  <li><b>Origin.</b> A SYN consumes one sequence number before any data. The first sequence number observed defines the origin of the stream, and all positions are stored as offsets from it.</li>
+  <li><b>Wraparound.</b> Sequence numbers are 32-bit values that wrap after 2<sup>32</sup>. Each new number is converted into the offset nearest to the furthest position already seen, which also yields negative offsets when a capture first observes later data and then earlier data.</li>
+  <li><b>Overlap handling.</b> The new range is compared with the stored ranges. Only previously unseen byte positions are inserted. Where bytes were already stored, the first copy is kept; if the new copy differs, a conflict counter is incremented. This makes retransmissions and partial overlaps harmless.</li>
+  <li><b>Output ranges.</b> When the stream is saved, adjacent ranges are merged and gaps are preserved as separate ranges.</li>
+</ol>
+<p>For example, a segment carrying <code>lo</code> at offset 3 followed by a segment carrying <code>hel</code> at offset 0 yields the contiguous range <code>hello</code>. If a segment in the middle of a stream were missing from the capture, the ranges before and after it would be stored separately and the gap between them would remain visible to the analyst.</p>
+
+<h2>3.6 Data storage</h2>
+<p>The function <code>save_connection</code> writes one file per connection. The filename follows the required pattern <code>[timestamp]sourceip.sourceport-destip.destport</code>. The timestamp is the UTC time of the first packet of the connection in the form <code>YYYYMMDDTHHMMSS.ffffffZ</code>, and the source and destination are the endpoints of the forward direction, each written as <code>address.port</code>. An example is <code>[20261206T112559.922168Z]127.0.0.1.50412-127.0.0.1.51075</code>.</p>
+<p>The file content is a UTF-8 JSON document containing the two endpoints and, for each direction, the conflict count and the list of byte ranges with their offsets. Payload bytes are stored as hexadecimal text, which represents arbitrary binary data without loss. The file is created in exclusive mode; if a file with the same name exists the program stops with an error rather than overwriting it, and a partially written file is removed if writing fails. The <code>inspect</code> command reads a saved file and prints the direction, conflict count, and each range with its offset and bytes.</p>
+
+<h2>3.7 Main function and command-line interface</h2>
+<p>The main function parses the command line and dispatches one of three commands.</p>
+<pre>python -m tcp_demux live    --interface &lt;name&gt; --filter &lt;BPF&gt; --output &lt;directory&gt;
+python -m tcp_demux replay  &lt;capture.pcap&gt;           --output &lt;directory&gt;
+python -m tcp_demux inspect &lt;connection file&gt;</pre>
+<p>For <code>live</code> and <code>replay</code> the function <code>run_capture</code> creates the output directory, builds the demultiplexer with a callback that saves each finished connection, and runs the capture loop. On an interrupt (Ctrl+C) it stops capture normally. In every case it then finalizes all open connections and prints the number of captured packets and of skipped packets.</p>
+
+<h2>3.8 Error handling</h2>
+<p>The program validates its input and reports failures with a message and a non-zero exit status instead of a stack trace. The principal cases are summarized below.</p>
+<table>
+  <tr><th>Condition</th><th>Behavior</th></tr>
+  <tr><td>Malformed, truncated, fragmented or non-TCP packet</td><td>Skipped and counted; processing continues.</td></tr>
+  <tr><td>Missing or unreadable capture file; nonexistent interface; insufficient privileges</td><td>Error message and exit status 1.</td></tr>
+  <tr><td>Libpcap backend not available</td><td>Error message; the program does not fall back silently to another backend.</td></tr>
+  <tr><td>Invalid output path</td><td>Error message and exit status 1.</td></tr>
+  <tr><td>Output file already exists</td><td>The existing file is preserved and an error is reported.</td></tr>
+  <tr><td>Write failure while saving</td><td>The partially written file is removed and the error is reported.</td></tr>
+  <tr><td>Interrupt (Ctrl+C) during live capture</td><td>Capture stops and all open connections are saved.</td></tr>
+</table>
+
+<!-- 4. Testing -->
+<h1>4. Testing and Validation</h1>
+
+<h2>4.1 Unit testing</h2>
+<p>Unit tests exercise each component in isolation, using synthetic packets and substitutes for the privileged interface.</p>
+<ul>
+  <li><b>Packet capture.</b> Initialization with the selected interface and filter; rejection of a wrong libpcap backend; draining of the libpcap buffer before waiting again.</li>
+  <li><b>Packet handler.</b> Association of the reverse direction with the same connection; connection reuse by a new SYN; skipping of truncated, malformed, fragmented and non-TCP packets; IPv4 and IPv6 handling.</li>
+  <li><b>Reassembly.</b> Out-of-order segments; partial retransmission; sequence number wraparound; gaps; conflicting overlaps; data observed earlier than the first segment.</li>
+  <li><b>Storage.</b> Exact filename; payload display by the inspector; collision with an existing file; removal of a partial file after a write failure.</li>
+</ul>
+
+<h2>4.2 Integration testing</h2>
+<p>Integration tests run the complete command-line program. They replay a known capture and check the files created, report an error for a missing capture file, an invalid capture input, a nonexistent interface and an invalid output path, and simulate a keyboard interrupt that must still save a bidirectional connection. A further test replays a large capture in which three connections on two server ports are interleaved, each carrying 100 KiB in each direction and including duplicated packets, and verifies that every connection is stored separately and correctly.</p>
+<p>The complete automated suite of 17 tests passed in 5.37 seconds on Ubuntu 24.04.5 with Python 3.12.3, Scapy 2.8.0 and pytest 9.2.0 (Figure 2).</p>
+<figure><img src="image.png" alt="Automated test run" style="width:88%"><div class="caption">Figure 2. Automated test run: 17 tests passed.</div></figure>
+
+<h2>4.3 Validation against a known capture</h2>
+<p>A deterministic generator produces a capture file with known content, containing two TCP connections and one UDP packet. The first connection sends <code>hello</code> followed by a zero byte in several out-of-order and overlapping segments, and receives <code>ok</code> at offset 0 and <code>end</code> at offset 4, leaving a two-byte gap between them. The second connection sends <code>second</code>. The expected output was derived from the construction of the capture, not from the program’s own output.</p>
+<p>Replaying this capture delivered 10 packets to the handler, skipped one (the UDP packet), and produced two files with the expected names. All 17 expected payload bytes, their offsets and the gap were reproduced exactly. The replay took 1.56 s of wall time, 0.37 s of user CPU time and 0.07 s of system CPU time, with a peak resident memory of 71,716 KiB, measured for the whole process including start-up and output. This is a single observation on a small input.</p>
+
+<h2>4.4 Live loopback validation</h2>
+<p>Live validation captured real TCP traffic on the loopback interface <code>lo</code>. A validation script starts local servers on free ports, generates deterministic payloads from a set of clients, captures the traffic with the demultiplexer, stops capture with an interrupt, and compares each stored file with the transmitted bytes in both directions, including the filename and offsets. It also counts missing, unexpected and duplicate files. Five scenarios were run (Table 1).</p>
+<table>
+  <tr><th>Scenario</th><th class="n">KiB per direction</th><th class="n">Connections / files</th><th class="n">Packets</th><th class="n">Skipped</th><th class="n">Expected / captured bytes</th><th class="n">Match</th><th class="n">Wall time (s)</th><th class="n">Capture CPU (s)</th></tr>
+  <tr><td>Single</td><td class="n">1</td><td class="n">1 / 1</td><td class="n">10</td><td class="n">0</td><td class="n">2,048 / 2,048</td><td class="n">100%</td><td class="n">2.42</td><td class="n">0.47</td></tr>
+  <tr><td>Five sequential</td><td class="n">10</td><td class="n">5 / 5</td><td class="n">50</td><td class="n">0</td><td class="n">102,400 / 102,400</td><td class="n">100%</td><td class="n">2.40</td><td class="n">0.48</td></tr>
+  <tr><td>Ten sequential</td><td class="n">100</td><td class="n">10 / 10</td><td class="n">580</td><td class="n">0</td><td class="n">2,048,000 / 2,048,000</td><td class="n">100%</td><td class="n">7.59</td><td class="n">0.60</td></tr>
+  <tr><td>Ten concurrent</td><td class="n">100</td><td class="n">10 / 10</td><td class="n">581</td><td class="n">0</td><td class="n">2,048,000 / 2,048,000</td><td class="n">100%</td><td class="n">4.80</td><td class="n">0.60</td></tr>
+  <tr><td>Two server ports</td><td class="n">10</td><td class="n">10 / 10</td><td class="n">100</td><td class="n">0</td><td class="n">204,800 / 204,800</td><td class="n">100%</td><td class="n">3.13</td><td class="n">0.52</td></tr>
+</table>
+<p class="caption">Table 1. Live loopback results. Wall time includes set-up and shutdown of the servers and clients.</p>
+<p>All 36 generated connections produced separate files and every stored payload matched the transmitted bytes exactly, in both directions, with no skipped packets. In the concurrent scenario all ten client sockets connected before any payload was sent, so that the streams overlapped in time. The two 100 KiB scenarios sent data in 8 KiB writes spaced by 20 ms.</p>
+<p>An earlier, unpaced run of the 100 KiB scenarios matched only six of ten sequential connections and one of ten concurrent connections. That run did not record libpcap drop statistics, so the cause of the missing bytes was not confirmed; it is consistent with packets being dropped under a burst of traffic. The results above describe the paced workload. A complete record of each scenario, with per-file byte counts, is kept with the project results.</p>
+
+<h2>4.5 Demonstration evidence</h2>
+<p>The following screenshots show the program running on the loopback interface. Capture is started with a BPF filter for a single test server port (Figure 3), a local client sends a request and the server replies (Figure 4), the capture is stopped and the file is written (Figure 5), the stored file is inspected in both directions (Figure 6), and the five live scenarios are validated (Figure 7).</p>
+<figure><img src="image%20copy.png" alt="Capture listening" style="width:88%"><div class="caption">Figure 3. libpcap listening on the loopback interface with the demonstration filter.</div></figure>
+<figure><img src="image%20copy%203.png" alt="Server and client" style="width:88%"><div class="caption">Figure 4. Local server and client exchanging a request and a reply.</div></figure>
+<figure><img src="image%20copy%204.png" alt="Capture shutdown and file" style="width:88%"><div class="caption">Figure 5. Capture shutdown, output filename and packet counts: 10 packets captured, none skipped, one file written.</div></figure>
+<figure><img src="image%20copy%205.png" alt="Inspection" style="width:88%"><div class="caption">Figure 6. Inspection of the stored file: the request (15 bytes) and the reply (13 bytes) at offset 0, with no conflicts.</div></figure>
+<figure><img src="image%20copy%206.png" alt="Five scenarios" style="width:88%"><div class="caption">Figure 7. The five live validation scenarios with exact byte matches.</div></figure>
+
+<!-- 5. Limitations -->
+<h1>5. Limitations</h1>
+<ul>
+  <li><b>Memory use.</b> Observed payload ranges are kept in memory until the connection is saved. The tool is intended for short, controlled captures rather than long-running capture of busy links.</li>
+  <li><b>Packet loss.</b> Packets discarded by the BPF filter or dropped by the kernel are not visible to the program, which counts only the packets delivered to it. Missing bytes appear as gaps between recorded ranges.</li>
+  <li><b>Unsupported packets.</b> IP fragments and IPv6 extension-header chains are skipped.</li>
+  <li><b>Checksums and encryption.</b> TCP checksums are not validated, and encrypted application data remains encrypted.</li>
+  <li><b>Partial captures.</b> If the handshake of a connection was not observed, separating sessions that reuse the same endpoints may not be reliable.</li>
+  <li><b>Retransmissions in live tests.</b> Retransmissions were introduced deterministically in the capture-file tests. The local socket tests did not deliberately cause retransmissions on the live interface.</li>
+  <li><b>Filename collisions.</b> Two connections with an identical timestamp and endpoints would produce the same filename; the second write is refused. Filenames containing IPv6 colons require a file system that supports them.</li>
+  <li><b>Measurements.</b> Timing and memory figures are single observations on a small workload and are not a general benchmark.</li>
+</ul>
+
+<!-- 6. Conclusion -->
+<h1>6. Conclusion and Future Work</h1>
+<p>The project produced a working TCP/IP packet demultiplexer that fulfils the stated objectives. It captures TCP packets through libpcap from a chosen interface, separates them by connection using the source and destination IP addresses and ports, reconstructs the payload of both directions of each connection, and stores each connection in a file named according to the required format. Verification combined 17 automated tests, a known capture whose expected output was determined in advance, and 36 live loopback connections in five scenarios, all of which reproduced the transmitted bytes exactly.</p>
+<p>Possible future work includes streaming of finished connections to disk to bound memory use, detection of connection closure with a timeout for long captures, support for IP fragment reassembly and IPv6 extension headers, optional export of raw payload bytes in addition to the JSON record, and recording of libpcap drop statistics so that capture loss can be reported to the user.</p>
+
+<!-- 7. Contributions -->
+<h1>7. Team Contributions</h1>
+<p>The project was divided into three areas of technical ownership that correspond to the three components of the system and to its verification. All members took part in integration, review and the preparation of the deliverables.</p>
+
+<h2>7.1 Ahmed Alfaqih (2436311) — Packet Capture and System Architecture</h2>
+<ul>
+  <li>Defined the overall architecture and the interaction between the capture, demultiplexing and storage components, including the shared packet handler used by live capture and replay.</li>
+  <li>Implemented network interface selection and capture initialization using Scapy and libpcap, including the BPF filter, the choice of non-promiscuous capture, and the capture loop that drains the libpcap buffer (<code>capture.py</code>).</li>
+  <li>Implemented the handling of capture configuration and capture-related errors, such as a missing backend, a nonexistent interface and insufficient privileges.</li>
+  <li>Prepared the explanation of the architecture and of the filter for the presentation, and runs the live capture during the demonstration.</li>
+</ul>
+
+<h2>7.2 Abdullah Alserwan (2436114) — Team Leader; Demultiplexing, TCP Reassembly and Data Storage</h2>
+<ul>
+  <li>Coordinated the technical work and integrated the components into the complete program.</li>
+  <li>Implemented packet parsing and validation, identification of connections by endpoint pair, bidirectional handling and connection reuse (<code>demultiplexer.py</code>).</li>
+  <li>Implemented TCP stream reassembly, including sequence number management and wraparound, out-of-order segments, duplicate packets and retransmissions, overlapping segments, conflicts and missing data ranges (<code>reassembly.py</code>).</li>
+  <li>Implemented per-connection storage, the output filename format and the inspector for stored data (<code>storage.py</code>).</li>
+  <li>Prepared the explanation of connection identification, reassembly and the file format for the presentation, and explains the stored output during the demonstration.</li>
+</ul>
+
+<h2>7.3 Mohammed Alhusaini (2435456) — Testing, Validation and Performance Evaluation</h2>
+<ul>
+  <li>Developed the unit tests and the integration tests, and the generator of the known capture used for validation.</li>
+  <li>Developed the live loopback validation script and the five scenarios, covering single, multiple, concurrent and multi-port connections, and the comparison of stored payloads with the transmitted bytes.</li>
+  <li>Measured performance (wall time, capture CPU time, memory use and packet counts), analysed the results, and produced the evidence in CSV and Markdown form.</li>
+  <li>Prepared the explanation of the testing and results for the presentation, and runs the controlled client and server exchange during the demonstration.</li>
+</ul>
+
+<h2>7.4 Shared responsibilities</h2>
+<p>The three members jointly prepared this report, the user manual and the presentation, took part in the live demonstration, and performed the final review of the submission.</p>
+
+
+<!-- 8. References -->
+<h1>8. References</h1>
+<ol>
+  <li>J. Postel, “Internet Protocol,” RFC 791, IETF, September 1981.</li>
+  <li>S. Deering and R. Hinden, “Internet Protocol, Version 6 (IPv6) Specification,” RFC 8200, IETF, July 2017.</li>
+  <li>W. Eddy (ed.), “Transmission Control Protocol (TCP),” RFC 9293, IETF, August 2022.</li>
+  <li>The Tcpdump Group, “pcap(3) and pcap-filter(7) manual pages,” libpcap documentation, https://www.tcpdump.org.</li>
+  <li>P. Biondi and the Scapy community, “Scapy documentation,” https://scapy.readthedocs.io.</li>
+  <li>S. McCanne and V. Jacobson, “The BSD Packet Filter: A New Architecture for User-level Packet Capture,” Proceedings of the USENIX Winter Conference, 1993.</li>
+</ol>
+
+<h1>Appendix A — Command Reference</h1>
+<p>All commands are run from the project root in the Ubuntu environment.</p>
+<h3>Automated tests</h3>
+<pre>.venv/bin/python -m pytest -q</pre>
+<h3>Offline validation with the known capture</h3>
+<pre>.venv/bin/python tests/fixtures/make_known_capture.py captures/known.pcap
+.venv/bin/python -m tcp_demux replay captures/known.pcap --output output/replay
+.venv/bin/python -m tcp_demux inspect 'output/replay/[20260101T000000.123456Z]192.0.2.1.41000-192.0.2.2.18080'</pre>
+<h3>Live demonstration on the loopback interface</h3>
+<pre># Terminal A: start capture
+sudo .venv/bin/python -m tcp_demux live --interface lo \
+     --filter 'host 127.0.0.1 and port 18080' --output output/live
+# Terminal B: start the test server
+.venv/bin/python demo/server.py
+# Terminal C: run the client, then stop capture with Ctrl+C in terminal A
+.venv/bin/python demo/client.py
+# Inspect the saved connection (quote the path: it contains square brackets)
+.venv/bin/python -m tcp_demux inspect 'output/live/&lt;filename printed by the capture command&gt;'</pre>
+<h3>Live loopback validation (five scenarios)</h3>
+<pre>sudo .venv/bin/python demo/validate_loopback.py --results "results/local-live-$(date +%Y%m%d-%H%M%S)"</pre>
+</body>
+</html>

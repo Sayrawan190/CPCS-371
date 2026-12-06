@@ -45,5 +45,5 @@ sudo .venv/bin/python demo/validate_loopback.py --results "results/local-live-$(
 ```
 
 - [User manual and live demo](docs/user-manual.md)
-- [Technical report and verification results](docs/technical-report.md)
-- [Presentation slides](presentation/slides.html)
+- [Technical report and verification results](docs/technical-report.pdf)
+- [Presentation slides](presentation/slides.pdf)
